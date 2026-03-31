@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>日本史探究：モンゴル襲来・得宗専制政治</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            background-color: #f0f4f8;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(10px);
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        }
+        .option-btn {
+            transition: all 0.2s ease;
+            border: 2px solid transparent;
+        }
+        .option-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            border-color: #3b82f6;
+            background-color: #eff6ff;
+        }
+        .correct {
+            background-color: #d1fae5 !important;
+            border-color: #10b981 !important;
+            color: #065f46 !important;
+        }
+        .incorrect {
+            background-color: #fee2e2 !important;
+            border-color: #ef4444 !important;
+            color: #991b1b !important;
+        }
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        .animate-bounce-slow {
+            animation: bounce 2s infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <div id="app" class="w-full max-w-2xl glass-card p-6 md:p-10 text-center">
+        <!-- Start Screen -->
+        <div id="start-screen">
+            <div class="mb-6">
+                <span class="text-6xl">⚔️</span>
+            </div>
+            <h1 class="text-3xl font-bold text-gray-800 mb-4">日本史探究 Quiz</h1>
+            <p class="text-lg text-gray-600 mb-8">第22講：モンゴル襲来と得宗専制政治</p>
+            <button id="start-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-10 rounded-full text-xl shadow-lg transition-transform active:scale-95">
+                挑戦を開始する！
+            </button>
+            <p class="mt-6 text-sm text-gray-400">※音が出ますのでご注意ください</p>
+        </div>
+
+        <!-- Quiz Screen -->
+        <div id="quiz-screen" class="hidden">
+            <div class="flex justify-between items-center mb-6">
+                <span id="progress" class="text-sm font-semibold text-blue-600 bg-blue-100 px-3 py-1 rounded-full">Question 1/10</span>
+                <span id="score-display" class="text-sm font-semibold text-gray-500">Score: 0</span>
+            </div>
+            
+            <div class="mb-8">
+                <h2 id="question-text" class="text-xl md:text-2xl font-bold text-gray-800 leading-relaxed text-left">
+                    問題文がここに入ります。
+                </h2>
+            </div>
+
+            <div id="options-container" class="grid grid-cols-1 gap-4 mb-8">
+                <!-- Options will be injected here -->
+            </div>
+
+            <div id="feedback" class="hidden text-lg font-bold mb-4 p-4 rounded-xl"></div>
+            
+            <button id="next-btn" class="hidden w-full bg-gray-800 hover:bg-black text-white font-bold py-3 px-6 rounded-xl transition-all">
+                次の問題へ
+            </button>
+        </div>
+
+        <!-- Result Screen -->
+        <div id="result-screen" class="hidden">
+            <h2 class="text-4xl font-bold text-gray-800 mb-4">結果発表！</h2>
+            <div class="text-6xl mb-6" id="result-emoji">🎓</div>
+            <p class="text-2xl mb-8">あなたのスコア: <span id="final-score" class="font-bold text-blue-600">0</span> / 10</p>
+            <div id="rank-message" class="text-lg text-gray-600 mb-8 font-medium"></div>
+            <button onclick="location.reload()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-full shadow-lg transition-transform active:scale-95">
+                もう一度挑戦
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // 音声合成（BGM・効果音の代わり）
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        const audioCtx = new AudioContext();
+
+        function playSound(type) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            if (type === 'correct') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(523.25, audioCtx.currentTime); // C5
+                osc.frequency.exponentialRampToValueAtTime(880, audioCtx.currentTime + 0.1); // A5
+                gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.3);
+            } else if (type === 'incorrect') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(220, audioCtx.currentTime); // A3
+                osc.frequency.linearRampToValueAtTime(110, audioCtx.currentTime + 0.2); // A2
+                gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.4);
+            } else if (type === 'finish') {
+                // Fanfare
+                [523.25, 659.25, 783.99, 1046.50].forEach((freq, i) => {
+                    const o = audioCtx.createOscillator();
+                    const g = audioCtx.createGain();
+                    o.connect(g); g.connect(audioCtx.destination);
+                    o.frequency.setValueAtTime(freq, audioCtx.currentTime + i * 0.1);
+                    g.gain.setValueAtTime(0.1, audioCtx.currentTime + i * 0.1);
+                    g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + i * 0.1 + 0.5);
+                    o.start(audioCtx.currentTime + i * 0.1);
+                    o.stop(audioCtx.currentTime + i * 0.1 + 0.5);
+                });
+            }
+        }
+
+        const quizData = [
+            {
+                q: "1249年、北条時頼が所領に関する訴訟の公正・迅速化のために設置した機関は？",
+                o: ["引付", "評定衆", "侍所", "政所"],
+                a: 0,
+                hint: "評定衆の下に置かれ、専門的な審理を行いました。"
+            },
+            {
+                q: "1271年、大都（北京）を都として「元」を建国した人物は誰？",
+                o: ["チンギス＝ハン", "オゴタイ＝ハン", "フビライ＝ハン", "バトゥ"],
+                a: 2,
+                hint: "モンゴル帝国の第5代皇帝です。"
+            },
+            {
+                q: "1274年、元軍が対馬・壱岐・博多に侵攻した最初の戦いを何と呼ぶ？",
+                o: ["弘安の役", "文永の役", "宝治合戦", "承久の乱"],
+                a: 1,
+                hint: "集団戦法と「てつはう」に日本軍は苦戦しました。"
+            },
+            {
+                q: "元軍の再来に備え、博多湾沿いに築かれた防御施設を何という？",
+                o: ["環濠", "石塁（防塁）", "山城", "多賀城"],
+                a: 1,
+                hint: "石築地とも呼ばれ、弘安の役で大きな威力を発揮しました。"
+            },
+            {
+                q: "1281年の「弘安の役」で、旧南宋軍からなる大軍を何と呼ぶ？",
+                o: ["東路軍", "江南軍", "鎮西軍", "北路軍"],
+                a: 1,
+                hint: "東路軍と合流して日本を攻めましたが、暴風雨で撤退しました。"
+            },
+            {
+                q: "北条貞時の代に、九州の警備や裁判を強化するために設置された機関は？",
+                o: ["鎮西探題", "六波羅探題", "奥州総奉行", "宣撫使"],
+                a: 0,
+                hint: "1293年、博多に置かれました。"
+            },
+            {
+                q: "北条氏の家督を継ぐ正嫡の呼称を何という？",
+                o: ["将軍", "執権", "得宗", "御内人"],
+                a: 2,
+                hint: "北条時頼・時宗の時代にその権力は独裁化しました。"
+            },
+            {
+                q: "得宗の私的な家臣団で、幕府政治を実質的に動かした人々を何という？",
+                o: ["評定衆", "引付衆", "御内人", "非御家人"],
+                a: 2,
+                hint: "内管領（平頼綱など）はその代表格です。"
+            },
+            {
+                q: "元寇の後、十分な恩賞をもらえず生活が苦しくなった武士たちのことを何という？",
+                o: ["御内人", "御家人", "守護", "地頭"],
+                a: 1,
+                hint: "彼らは分割相続による所領細分化にも苦しんでいました。"
+            },
+            {
+                q: "1285年、有力御家人の安達泰盛が得宗家臣の平頼綱に滅ぼされた事件は？",
+                o: ["宝治合戦", "霜月騒動", "承久の乱", "和田合戦"],
+                a: 1,
+                hint: "この事件により、得宗専制政治が完成しました。"
+            }
+        ];
+
+        let currentQuestion = 0;
+        let score = 0;
+
+        const startBtn = document.getElementById('start-btn');
+        const nextBtn = document.getElementById('next-btn');
+        const startScreen = document.getElementById('start-screen');
+        const quizScreen = document.getElementById('quiz-screen');
+        const resultScreen = document.getElementById('result-screen');
+        const optionsContainer = document.getElementById('options-container');
+        const questionText = document.getElementById('question-text');
+        const progressText = document.getElementById('progress');
+        const scoreDisplayText = document.getElementById('score-display');
+        const feedbackText = document.getElementById('feedback');
+
+        startBtn.addEventListener('click', () => {
+            audioCtx.resume();
+            startScreen.classList.add('hidden');
+            quizScreen.classList.remove('hidden');
+            showQuestion();
+        });
+
+        function showQuestion() {
+            const qData = quizData[currentQuestion];
+            questionText.innerText = qData.q;
+            progressText.innerText = `Question ${currentQuestion + 1}/${quizData.length}`;
+            
+            optionsContainer.innerHTML = '';
+            qData.o.forEach((opt, index) => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn w-full text-left p-4 rounded-xl bg-white shadow-sm font-medium text-gray-700 hover:shadow-md';
+                btn.innerText = opt;
+                btn.onclick = () => checkAnswer(index);
+                optionsContainer.appendChild(btn);
+            });
+
+            feedbackText.classList.add('hidden');
+            nextBtn.classList.add('hidden');
+        }
+
+        function checkAnswer(choice) {
+            const qData = quizData[currentQuestion];
+            const buttons = optionsContainer.querySelectorAll('button');
+            
+            // Disable all buttons
+            buttons.forEach(btn => btn.disabled = true);
+
+            if (choice === qData.a) {
+                buttons[choice].classList.add('correct');
+                score++;
+                scoreDisplayText.innerText = `Score: ${score}`;
+                feedbackText.innerText = "✨ 正解！素晴らしい。";
+                feedbackText.className = "text-green-600 bg-green-50 p-4 rounded-xl mb-4";
+                playSound('correct');
+            } else {
+                buttons[choice].classList.add('incorrect');
+                buttons[qData.a].classList.add('correct');
+                feedbackText.innerText = `❌ 残念！ 正解は「${qData.o[qData.a]}」でした。`;
+                feedbackText.className = "text-red-600 bg-red-50 p-4 rounded-xl mb-4";
+                playSound('incorrect');
+            }
+
+            feedbackText.classList.remove('hidden');
+            nextBtn.classList.remove('hidden');
+
+            if (currentQuestion === quizData.length - 1) {
+                nextBtn.innerText = "結果を見る";
+            }
+        }
+
+        nextBtn.addEventListener('click', () => {
+            currentQuestion++;
+            if (currentQuestion < quizData.length) {
+                showQuestion();
+            } else {
+                showResult();
+            }
+        });
+
+        function showResult() {
+            quizScreen.classList.add('hidden');
+            resultScreen.classList.remove('hidden');
+            document.getElementById('final-score').innerText = score;
+            playSound('finish');
+
+            const rankMsg = document.getElementById('rank-message');
+            const emoji = document.getElementById('result-emoji');
+            
+            if (score === 10) {
+                rankMsg.innerText = "完璧です！あなたは鎌倉時代の専門家ですね！";
+                emoji.innerText = "👑";
+            } else if (score >= 8) {
+                rankMsg.innerText = "素晴らしい成績です！北条氏も驚いています。";
+                emoji.innerText = "🔥";
+            } else if (score >= 5) {
+                rankMsg.innerText = "まずまずの成績です。復習して満点を目指そう！";
+                emoji.innerText = "📖";
+            } else {
+                rankMsg.innerText = "もう一度プリントを読み直してみましょう！";
+                emoji.innerText = "🛡️";
+            }
+        }
+    </script>
+</body>
+</html>
